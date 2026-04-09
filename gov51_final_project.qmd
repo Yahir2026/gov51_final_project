@@ -1,0 +1,228 @@
+---
+title: "Gov 51 Final Project"
+format: html
+editor: visual
+---
+
+## Gov 51 Final Project
+
+```{r}
+library(tidycensus)
+library(dplyr)
+
+# census API
+census_api_key("e001435efe4e16406790afc35622ccd6356d0ded", install = TRUE, overwrite = TRUE)
+```
+
+Variables from PUMS that I absolutely need:
+
+-   HHT2 - identifies the household type
+
+-   HINCP - total household income
+
+-   GRPIP - gross rent as a percent of household income
+
+-   NOC - number of own children in household
+
+-   WGTP - household weight
+
+Variables that are very useful:
+
+-   AGEP - age
+
+-   SCHL - educational attainment
+
+-   ESR - employment status recode: very useful because work status is directly tied to household financial stability. The dictionary references ESR as the employment status recode
+
+-   WKHP - usual hours worked per week
+
+-   WKWN - weeks worked during past 12 months
+
+-   STATE - state: can merge with cost-of-living data from MIT
+
+Variables that are okay but less essential right now:
+
+-   SERIALNO - useful ID
+
+-   SPORDER - useful if you need person order within household
+
+-   PUMA - helpful geography, but probably not necessary if you keep the project at the state level
+
+-   NP - number of persons in household; somewhat useful but less central than N0C
+
+-   PWGTP - person weight; less important if your unit is the household
+
+-   ADJINC - helpful if you want to inflation-adjust income, but not the first thing to worry about
+
+```{r}
+library(tidycensus)
+library(dplyr)
+library(readr)
+
+pums_10 <- get_pums(
+  variables = c(
+    "HHT2", "HINCP", "GRPIP", "NOC", "WGTP",
+    "AGEP", "SCHL", "ESR", "WKHP", "WKWN", "STATE",
+    "SERIALNO", "SPORDER", "PUMA", "NP", "PWGTP", "ADJINC"
+  ),
+  state = c("CA", "NY", "MA", "TX", "FL", "IL", "GA", "OH", "AZ", "MS"),
+  survey = "acs5",
+  year = 2024
+)
+
+write_csv(
+  pums_10,
+  "~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/pums_10_states.csv"
+)
+```
+
+```{r}
+# test to see if downloaded CSVs work
+
+library(dplyr)
+
+pums <- read.csv("~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/pums_10_states.csv")
+
+mit <- read.csv("~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/mit_10_states.csv")
+
+# keep household rows only
+pums <- pums %>%
+  filter(!is.na(HINCP))
+
+# create 1 / 2 / 3+ children groups
+pums <- pums %>%
+  mutate(
+    n_children = case_when(
+      NOC == 1 ~ 1,
+      NOC == 2 ~ 2,
+      NOC >= 3 ~ 3
+    )
+  ) %>%
+  filter(!is.na(n_children))
+
+# turn state code into state names for your 10 MIT states
+pums <- pums %>%
+  mutate(
+    state = case_when(
+      STATE == 6  ~ "California",
+      STATE == 36 ~ "New York",
+      STATE == 25 ~ "Massachusetts",
+      STATE == 48 ~ "Texas",
+      STATE == 12 ~ "Florida",
+      STATE == 17 ~ "Illinois",
+      STATE == 13 ~ "Georgia",
+      STATE == 39 ~ "Ohio",
+      STATE == 4  ~ "Arizona",
+      STATE == 28 ~ "Mississippi"
+    )
+  )
+
+# merge PUMS with MIT data
+final <- pums %>%
+  left_join(mit, by = c("state", "n_children"))
+
+# create main comparison variables
+final <- final %>%
+  mutate(
+    income_gap = HINCP - annual_required_income_after_taxes,
+    income_to_need_ratio = HINCP / annual_required_income_after_taxes
+  )
+
+# optional: save merged file
+write.csv(
+  final,
+  "~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/final_merged.csv",
+  row.names = FALSE
+)
+```
+
+```{r}
+head(final)
+names(final)
+```
+
+```{r}
+# verifying if the states are all in the file
+sort(unique(final$state))
+```
+
+```{r}
+lm(income_to_need_ratio ~ childcare_annual + housing_annual + n_children, data = final)
+```
+
+**Income to Need Ratio = how much income a household has compared to how much it needs to get by.**
+
+-   1.0 = household makes exactly what i needs
+
+-   Below 1.0 = the household makes less than it needs
+
+-   above 1.0 = the household makes more than it needs
+
+I estimate a simple explanatory regression relating to income-to-need ratio to childcare costs, housing costs, and number of children. In a simple exploratory regression, the number of children is negatively associated with the income-to-need ratio, while housing costs are also negatively associated with it. Childcare costs show a small positive coefficient, which likely reflects the fact that high-childcare states also tend to have higher incomes, rather than suggesting that childcare improves financial stability.
+
+```{r}
+library(dplyr)
+
+summary_table <- final %>%
+  summarise(
+    mean_income = mean(HINCP, na.rm = TRUE),
+    sd_income = sd(HINCP, na.rm = TRUE),
+    mean_required = mean(annual_required_income_after_taxes, na.rm = TRUE),
+    sd_required = sd(annual_required_income_after_taxes, na.rm = TRUE),
+    mean_gap = mean(income_gap, na.rm = TRUE),
+    sd_gap = sd(income_gap, na.rm = TRUE),
+    mean_ratio = mean(income_to_need_ratio, na.rm = TRUE),
+    sd_ratio = sd(income_to_need_ratio, na.rm = TRUE),
+    mean_rent_burden = mean(GRPIP, na.rm = TRUE),
+    sd_rent_burden = sd(GRPIP, na.rm = TRUE)
+  )
+
+summary_table
+```
+
+Across the 10-state sample, average household income exceeds the MIT required income in every state, but a substantial share of households still fall below the basic-needs threshold. Mississippi appears to be the most financially strained state in the sample, while Georgia and Massachusetts show the highest average income-to-need ratios.
+
+Preliminary descriptive statistics suggest meaningful cross-state variation in financial stability. While average household income exceeds estimated required income in all ten states, between roughly 37 and 48 percent of households remain below the MIT living-income benchmark. Mississippi shows the greatest apparent strain, while Georgia and Massachusetts show the highest average income-to-need ratios.
+
+```{r}
+
+table_children <- final %>%
+  group_by(n_children) %>%
+  summarise(
+    avg_income = mean(HINCP, na.rm = TRUE),
+    avg_required_income = mean(annual_required_income_after_taxes, na.rm = TRUE),
+    avg_income_gap = mean(income_gap, na.rm = TRUE),
+    avg_ratio = mean(income_to_need_ratio, na.rm = TRUE),
+    pct_below_required = mean(income_to_need_ratio < 1, na.rm = TRUE),
+    n = n()
+  )
+
+table_children
+```
+
+##### The more children in the household, the harder it becomes to stay financially stable. Families with three or more children appear especially vulnerable: their average income-to-need ratio is close to 1, and about 62.5% fall below the required income benchmark.
+
+```{r}
+library(ggplot2)
+
+ggplot(table_state, aes(x = reorder(state, avg_ratio), y = avg_ratio)) +
+  geom_col() +
+  geom_hline(yintercept = 1, linetype = "dashed") +
+  geom_text(aes(label = round(avg_ratio, 2)), hjust = -0.1, size = 3) +
+  coord_flip() +
+  labs(
+    title = "Income-to-Need Ratio by State",
+    x = "State",
+    y = "Income-to-Need Ratio"
+  ) +
+  ylim(0, 1.85)
+```
+
+Figure 1 shows the average income-to-need ratio across the 10-state sample. This ratio compares household income to the estimated income required to meet basic living costs. A value of 1 means a household earns exactly what it needs, while values above 1 indicate income above the basic-needs threshold. The figure suggests meaningful cross-state variation. Mississippi has the lowest average ratio in the sample, while Georgia and Massachusetts have the highest. However, even in states with higher average ratios, a substantial share of households still fall below the required-income threshold.
+
+```{r}
+model1 <- lm(income_to_need_ratio ~ childcare_annual + housing_annual + n_children, data = final)
+summary(model1)
+```
+
+An exploratory regression shows that the number of children is strongly negatively associated with the income-to-need ratio. Housing costs are also negatively associated with the ratio, while childcare costs show a small positive coefficient, likely because high-cost states also tend to have higher incomes. Although all coefficients are statistically significant, the model explains only a small share of the overall variation (R² ≈ 0.03), so these results should be interpreted as preliminary descriptive patterns rather than strong explanatory findings.
