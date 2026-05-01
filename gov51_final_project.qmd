@@ -4,14 +4,24 @@ format: html
 editor: visual
 ---
 
+## 1.) Project Setup
+
+Github Repo Link: <https://github.com/Yahir2026/gov51_final_project.git>
+
 ## Gov 51 Final Project
 
 ```{r}
-library(tidycensus)
 library(dplyr)
+library(ggplot2)
+library(readr)
+```
+
+```{r}
+# library(tidycensus)
+ #library(dplyr)
 
 # census API
-census_api_key("e001435efe4e16406790afc35622ccd6356d0ded", install = TRUE, overwrite = TRUE)
+#census_api_key("e001435efe4e16406790afc35622ccd6356d0ded", install = TRUE, overwrite = TRUE)
 ```
 
 Variables from PUMS that I absolutely need:
@@ -55,25 +65,25 @@ Variables that are okay but less essential right now:
 -   ADJINC - helpful if you want to inflation-adjust income, but not the first thing to worry about
 
 ```{r}
-library(tidycensus)
-library(dplyr)
-library(readr)
+#library(tidycensus)
+#library(dplyr)
+#library(readr)
 
-pums_10 <- get_pums(
-  variables = c(
-    "HHT2", "HINCP", "GRPIP", "NOC", "WGTP",
-    "AGEP", "SCHL", "ESR", "WKHP", "WKWN", "STATE",
-    "SERIALNO", "SPORDER", "PUMA", "NP", "PWGTP", "ADJINC"
-  ),
-  state = c("CA", "NY", "MA", "TX", "FL", "IL", "GA", "OH", "AZ", "MS"),
-  survey = "acs5",
-  year = 2024
-)
+#pums_10 <- get_pums(
+ # variables = c(
+ #   "HHT2", "HINCP", "GRPIP", "NOC", "WGTP",
+ #   "AGEP", "SCHL", "ESR", "WKHP", "WKWN", "STATE",
+ #   "SERIALNO", "SPORDER", "PUMA", "NP", "PWGTP", "ADJINC"
+ # ),
+ # state = c("CA", "NY", "MA", "TX", "FL", "IL", "GA", "OH", "AZ", "MS"),
+#  survey = "acs5",
+#  year = 2024
+#)
 
-write_csv(
-  pums_10,
-  "~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/pums_10_states.csv"
-)
+#write_csv(
+#  pums_10,
+ # "~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/pums_10_states.csv"
+#)
 ```
 
 ```{r}
@@ -201,6 +211,23 @@ table_children
 ```
 
 ##### The more children in the household, the harder it becomes to stay financially stable. Families with three or more children appear especially vulnerable: their average income-to-need ratio is close to 1, and about 62.5% fall below the required income benchmark.
+
+```{r}
+library(dplyr)
+
+table_state <- final %>%
+  group_by(state) %>%
+  summarise(
+    avg_income = mean(HINCP, na.rm = TRUE),
+    avg_required_income = mean(annual_required_income_after_taxes, na.rm = TRUE),
+    avg_income_gap = mean(income_gap, na.rm = TRUE),
+    avg_ratio = mean(income_to_need_ratio, na.rm = TRUE),
+    pct_below_required = mean(income_to_need_ratio < 1, na.rm = TRUE),
+    n = n(),
+    .groups = "drop"
+  ) %>%
+  arrange(avg_ratio)
+```
 
 ```{r}
 library(ggplot2)
