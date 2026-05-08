@@ -24,7 +24,7 @@ library(readr)
 #census_api_key("e001435efe4e16406790afc35622ccd6356d0ded", install = TRUE, overwrite = TRUE)
 ```
 
-Variables from PUMS that I absolutely need:
+## Variables from PUMS that I absolutely need:
 
 -   HHT2 - identifies the household type
 
@@ -156,11 +156,11 @@ names(final)
 sort(unique(final$state))
 ```
 
+## **Income to Need Ratio = how much income a household has compared to how much it needs to get by.**
+
 ```{r}
 lm(income_to_need_ratio ~ childcare_annual + housing_annual + n_children, data = final)
 ```
-
-**Income to Need Ratio = how much income a household has compared to how much it needs to get by.**
 
 -   1.0 = household makes exactly what i needs
 
@@ -169,6 +169,8 @@ lm(income_to_need_ratio ~ childcare_annual + housing_annual + n_children, data =
 -   above 1.0 = the household makes more than it needs
 
 I estimate a simple explanatory regression relating to income-to-need ratio to childcare costs, housing costs, and number of children. In a simple exploratory regression, the number of children is negatively associated with the income-to-need ratio, while housing costs are also negatively associated with it. Childcare costs show a small positive coefficient, which likely reflects the fact that high-childcare states also tend to have higher incomes, rather than suggesting that childcare improves financial stability.
+
+## Average Household Income-to-need ratio
 
 ```{r}
 library(dplyr)
@@ -190,9 +192,11 @@ summary_table <- final %>%
 summary_table
 ```
 
-Across the 10-state sample, average household income exceeds the MIT required income in every state, but a substantial share of households still fall below the basic-needs threshold. Mississippi appears to be the most financially strained state in the sample, while Georgia and Massachusetts show the highest average income-to-need ratios.
+Across the 10-state sample, average household income exceeds the MIT living-income benchmark required income in every state, but a substantial share of households still fall below the basic-needs threshold. Mississippi appears to be the most financially strained state in the sample, while Georgia and Massachusetts show the highest average income-to-need ratios.
 
 Preliminary descriptive statistics suggest meaningful cross-state variation in financial stability. While average household income exceeds estimated required income in all ten states, between roughly 37 and 48 percent of households remain below the MIT living-income benchmark. Mississippi shows the greatest apparent strain, while Georgia and Massachusetts show the highest average income-to-need ratios.
+
+## Comparison of Number of Children in Household Cost
 
 ```{r}
 
@@ -211,6 +215,8 @@ table_children
 ```
 
 ##### The more children in the household, the harder it becomes to stay financially stable. Families with three or more children appear especially vulnerable: their average income-to-need ratio is close to 1, and about 62.5% fall below the required income benchmark.
+
+## Bar Graph for Income-to-need ratio by state
 
 ```{r}
 library(dplyr)
@@ -246,6 +252,8 @@ ggplot(table_state, aes(x = reorder(state, avg_ratio), y = avg_ratio)) +
 ```
 
 Figure 1 shows the average income-to-need ratio across the 10-state sample. This ratio compares household income to the estimated income required to meet basic living costs. A value of 1 means a household earns exactly what it needs, while values above 1 indicate income above the basic-needs threshold. The figure suggests meaningful cross-state variation. Mississippi has the lowest average ratio in the sample, while Georgia and Massachusetts have the highest. However, even in states with higher average ratios, a substantial share of households still fall below the required-income threshold.
+
+## Descriptive/exploratory regression
 
 ```{r}
 model1 <- lm(income_to_need_ratio ~ childcare_annual + housing_annual + n_children, data = final)
