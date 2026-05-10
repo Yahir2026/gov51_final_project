@@ -2,67 +2,37 @@
 title: "Gov 51 Final Project"
 format: html
 editor: visual
+date: 05-11-2026
 ---
 
-## 1.) Project Setup
+## Project Setup
 
 Github Repo Link: <https://github.com/Yahir2026/gov51_final_project.git>
 
-## Gov 51 Final Project
+# 1.) Introduction
+
+Single-parent households are a major part of American family life. In 2023, there were 9.8 million one-parent households in the United States, including 7.3 million mother-only households (U.S. Census Bureau, 2023).
+
+Single mothers raising children face financial pressure from housing, childcare, food, medical expenses, and transportation. But income alone does not show whether a household is financially stable, because the cost of meeting basic needs varies across states and family size. This is a question that I am interested in because of the few discussions I have had over the struggles of raising children when you are young versus when you are older.
+
+A household earning \$60,000 may be relatively stable in one state but financially strained in another. This makes financial stability a measurement problem: the key question is not only how much a household earns, but whether that income is enough to meet local basic-needs costs.
+
+This paper asks: **How does the cost of living relate to financial stability among single-mother households with children?** To answer this question, I use American Community Survey Public Use Microdata Sample data and the MIT Living Wage Calculator for ten states. I define financial stability using the income-to-need ratio, which compares household income to the estimated income required to meet basic expenses.
+
+Three descriptive findings emerge. First, single-mother households with more children have lower income-to-need ratios, with households with three or more children appearing especially vulnerable. Second, financial stability varies meaningfully across states, showing that location matters for whether income is enough to meet basic needs. Third, housing costs and number of children are negatively associated with financial stability in an exploratory regression, while childcare costs require more careful interpretation because high-cost states may also have higher incomes.
+
+# 
+2.) Data and Measurement
+
+## 2.1 Loading and Cleaning the Data
 
 ```{r}
-library(dplyr)
-library(ggplot2)
-library(readr)
-```
-
-```{r}
-# library(tidycensus)
- #library(dplyr)
+#library(tidycensus)
+#ibrary(dplyr)
 
 # census API
 #census_api_key("e001435efe4e16406790afc35622ccd6356d0ded", install = TRUE, overwrite = TRUE)
 ```
-
-## Variables from PUMS that I absolutely need:
-
--   HHT2 - identifies the household type
-
--   HINCP - total household income
-
--   GRPIP - gross rent as a percent of household income
-
--   NOC - number of own children in household
-
--   WGTP - household weight
-
-Variables that are very useful:
-
--   AGEP - age
-
--   SCHL - educational attainment
-
--   ESR - employment status recode: very useful because work status is directly tied to household financial stability. The dictionary references ESR as the employment status recode
-
--   WKHP - usual hours worked per week
-
--   WKWN - weeks worked during past 12 months
-
--   STATE - state: can merge with cost-of-living data from MIT
-
-Variables that are okay but less essential right now:
-
--   SERIALNO - useful ID
-
--   SPORDER - useful if you need person order within household
-
--   PUMA - helpful geography, but probably not necessary if you keep the project at the state level
-
--   NP - number of persons in household; somewhat useful but less central than N0C
-
--   PWGTP - person weight; less important if your unit is the household
-
--   ADJINC - helpful if you want to inflation-adjust income, but not the first thing to worry about
 
 ```{r}
 #library(tidycensus)
@@ -71,47 +41,56 @@ Variables that are okay but less essential right now:
 
 #pums_10 <- get_pums(
  # variables = c(
- #   "HHT2", "HINCP", "GRPIP", "NOC", "WGTP",
- #   "AGEP", "SCHL", "ESR", "WKHP", "WKWN", "STATE",
- #   "SERIALNO", "SPORDER", "PUMA", "NP", "PWGTP", "ADJINC"
- # ),
- # state = c("CA", "NY", "MA", "TX", "FL", "IL", "GA", "OH", "AZ", "MS"),
-#  survey = "acs5",
-#  year = 2024
+  #  "HHT2", "HINCP", "GRPIP", "NOC", "WGTP",
+   # "AGEP", "SCHL", "ESR", "WKHP", "WKWN", "STATE",
+    #"SERIALNO", "SPORDER", "PUMA", "NP", "PWGTP", "ADJINC"
+  #),
+  #state = c("CA", "NY", "MA", "TX", "FL", "IL", "GA", "OH", "AZ", "MS"),
+  #survey = "acs5",
+  #year = 2024
 #)
 
 #write_csv(
-#  pums_10,
- # "~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/pums_10_states.csv"
+ # pums_10,
+  #"~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/pums_10_states.csv"
 #)
 ```
 
-```{r}
-# test to see if downloaded CSVs work
+```{r, echo=FALSE, message=FALSE, warning=FALSE, include=FALSE}
 
 library(dplyr)
+library(readr)
+library(tidyverse)
+```
+
+```{r}
+
+# test to see if downloaded CSVs work
 
 pums <- read.csv("~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/pums_10_states.csv")
 
 mit <- read.csv("~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/mit_10_states.csv")
 
-# keep household rows only
-pums <- pums %>%
-  filter(!is.na(HINCP))
+# 1. Helper cleaning steps used for BOTH datasets
 
-# create 1 / 2 / 3+ children groups
-pums <- pums %>%
+clean_pums <- pums |>
+  filter(!is.na(HINCP)) |>
+  
+  # remove duplicate person rows so each household appears once
+  distinct(SERIALNO, .keep_all = TRUE) |>
+  
+  # create 1 / 2 / 3+ children groups
   mutate(
     n_children = case_when(
       NOC == 1 ~ 1,
       NOC == 2 ~ 2,
-      NOC >= 3 ~ 3
+      NOC >= 3 ~ 3,
+      TRUE ~ NA_real_
     )
   ) %>%
-  filter(!is.na(n_children))
-
-# turn state code into state names for your 10 MIT states
-pums <- pums %>%
+  filter(!is.na(n_children)) |>
+  
+  # turn state code into state names for your 10 MIT states
   mutate(
     state = case_when(
       STATE == 6  ~ "California",
@@ -123,141 +102,380 @@ pums <- pums %>%
       STATE == 13 ~ "Georgia",
       STATE == 39 ~ "Ohio",
       STATE == 4  ~ "Arizona",
-      STATE == 28 ~ "Mississippi"
+      STATE == 28 ~ "Mississippi",
+      TRUE ~ NA_character_
     )
-  )
+  ) |>
+  filter(!is.na(state))
 
-# merge PUMS with MIT data
-final <- pums %>%
-  left_join(mit, by = c("state", "n_children"))
 
-# create main comparison variables
-final <- final %>%
+# 2. Version A: all households with children
+# ------------------------------------------------------------
+
+final_all_families <- clean_pums |>
+  left_join(mit, by = c("state", "n_children")) |>
   mutate(
     income_gap = HINCP - annual_required_income_after_taxes,
     income_to_need_ratio = HINCP / annual_required_income_after_taxes
   )
 
-# optional: save merged file
 write.csv(
-  final,
-  "~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/final_merged.csv",
+  final_all_families,
+  "~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/final_all_families.csv",
   row.names = FALSE
 )
+
+
+# 3. Version B: single-mother households
+# ------------------------------------------------------------
+# HHT2 == 6 should identify female householder, no spouse/partner present,
+# with children. Check this against your PUMS data dictionary.
+
+final_single_mothers <- clean_pums |>
+  filter(HHT2 == 6) |>
+  left_join(mit, by = c("state", "n_children")) |>
+  mutate(
+    income_gap = HINCP - annual_required_income_after_taxes,
+    income_to_need_ratio = HINCP / annual_required_income_after_taxes
+  )
+
+write.csv(
+  final_single_mothers,
+  "~/Desktop/Senior Spring/Gov 51/Weekly Assignments/gov51_final_project/data/raw/final_single_mothers.csv",
+  row.names = FALSE
+)
+
+
 ```
 
-```{r}
-head(final)
-names(final)
+![]()
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE}
+# 4. Quick checks
+
+cat("All families sample size:", nrow(final_all_families), "\n")
+cat("Single-mother sample size:", nrow(final_single_mothers), "\n")
+
+table(clean_pums$HHT2)
+table(final_single_mothers$HHT2)
+
+names(final_single_mothers)
+
+# Use the single-mother household dataset
+final <- final_single_mothers
 ```
 
-```{r}
-# verifying if the states are all in the file
-sort(unique(final$state))
-```
+## 2.2 Data Sources
 
-## **Income to Need Ratio = how much income a household has compared to how much it needs to get by.**
+This paper combines household microdata from the **American** **Community Survey Public Use Microdata Sample** with state-level cost estimates from the **MIT Living Wage Calculator**.
 
-```{r}
-lm(income_to_need_ratio ~ childcare_annual + housing_annual + n_children, data = final)
-```
+The ACS PUMS data provide information on household income, household type, number of own children, rent burden, household weights, and state. The MIT Living Wage Calculator provides estimated annual costs for basic needs, including childcare, housing, food, medical care, and transportation. I merge the two datasets by state and number of children so that each household is compared to the estimated income required for a similar family type in the same state.
 
--   1.0 = household makes exactly what i needs
+The main ACS PUMS variables are household income (`HINCP`), household type (`HHT2`), number of own children (`NOC`), household identifier (`SERIALNO`), state (`STATE`), household weight (`WGTP`), and rent burden (`GRPIP`). The main MIT Living Wage variables are annual required income after taxes, annual childcare costs, and annual housing costs. I use these variables to construct two main outcomes: the income gap and the income-to-need ratio.
 
--   Below 1.0 = the household makes less than it needs
+## **2.3 Measuring Financial Stability**
 
--   above 1.0 = the household makes more than it needs
+Financial stability is not directly observable from income alone. A household’s income only becomes meaningful when compared to the cost of meeting basic needs. I therefore measure financial stability using the income-to-need ratio:
 
-I estimate a simple explanatory regression relating to income-to-need ratio to childcare costs, housing costs, and number of children. In a simple exploratory regression, the number of children is negatively associated with the income-to-need ratio, while housing costs are also negatively associated with it. Childcare costs show a small positive coefficient, which likely reflects the fact that high-childcare states also tend to have higher incomes, rather than suggesting that childcare improves financial stability.
+**income-to-need ratio** = household income / annual required income after taxes
 
-## Average Household Income-to-need ratio
+The income gap measures the dollar difference between what a household earns and what it is estimated to need. The income-to-need ratio standardizes this comparison across states and family sizes.
+
+-   **1.0** = household earns exactly what MIT estimates it needs
+
+-   **Below 1.0** = household falls below the basic-needs benchmark
+
+-   **Above 1.0** = household earns more than the estimated required income
+
+I also calculate the income gap, defined as household income minus required income, to show the dollar difference between earnings and basic-needs costs:
+
+income_gap = household income - annual required income after taxes
+
+## 2.4 Sample Construction
+
+The **unit of observation is the household**. Because ACS PUMS can include multiple person-level rows from the same household, I remove duplicate household records using `SERIALNO`. I define **single-mother households** using `HHT2 == 6`, which identifies female householders with no spouse or partner present and children in the household. I keep households with non-missing household income and at least one own child, then group children into three categories: one child, two children, and three or more children. The final analytic sample includes single-mother households from Arizona, California, Florida, Georgia, Illinois, Massachusetts, Mississippi, New York, Ohio, and Texas.
+
+I focus on ten states selected to capture variation in region, population size, and cost-of-living environments: Arizona, California, Florida, Georgia, Illinois, Massachusetts, Mississippi, New York, Ohio, and Texas.
 
 ```{r}
 library(dplyr)
-
-summary_table <- final %>%
-  summarise(
-    mean_income = mean(HINCP, na.rm = TRUE),
-    sd_income = sd(HINCP, na.rm = TRUE),
-    mean_required = mean(annual_required_income_after_taxes, na.rm = TRUE),
-    sd_required = sd(annual_required_income_after_taxes, na.rm = TRUE),
-    mean_gap = mean(income_gap, na.rm = TRUE),
-    sd_gap = sd(income_gap, na.rm = TRUE),
-    mean_ratio = mean(income_to_need_ratio, na.rm = TRUE),
-    sd_ratio = sd(income_to_need_ratio, na.rm = TRUE),
-    mean_rent_burden = mean(GRPIP, na.rm = TRUE),
-    sd_rent_burden = sd(GRPIP, na.rm = TRUE)
-  )
-
-summary_table
-```
-
-Across the 10-state sample, average household income exceeds the MIT living-income benchmark required income in every state, but a substantial share of households still fall below the basic-needs threshold. Mississippi appears to be the most financially strained state in the sample, while Georgia and Massachusetts show the highest average income-to-need ratios.
-
-Preliminary descriptive statistics suggest meaningful cross-state variation in financial stability. While average household income exceeds estimated required income in all ten states, between roughly 37 and 48 percent of households remain below the MIT living-income benchmark. Mississippi shows the greatest apparent strain, while Georgia and Massachusetts show the highest average income-to-need ratios.
-
-## Comparison of Number of Children in Household Cost
-
-```{r}
-
-table_children <- final %>%
-  group_by(n_children) %>%
-  summarise(
-    avg_income = mean(HINCP, na.rm = TRUE),
-    avg_required_income = mean(annual_required_income_after_taxes, na.rm = TRUE),
-    avg_income_gap = mean(income_gap, na.rm = TRUE),
-    avg_ratio = mean(income_to_need_ratio, na.rm = TRUE),
-    pct_below_required = mean(income_to_need_ratio < 1, na.rm = TRUE),
-    n = n()
-  )
-
-table_children
-```
-
-##### The more children in the household, the harder it becomes to stay financially stable. Families with three or more children appear especially vulnerable: their average income-to-need ratio is close to 1, and about 62.5% fall below the required income benchmark.
-
-## Bar Graph for Income-to-need ratio by state
-
-```{r}
-library(dplyr)
-
-table_state <- final %>%
-  group_by(state) %>%
-  summarise(
-    avg_income = mean(HINCP, na.rm = TRUE),
-    avg_required_income = mean(annual_required_income_after_taxes, na.rm = TRUE),
-    avg_income_gap = mean(income_gap, na.rm = TRUE),
-    avg_ratio = mean(income_to_need_ratio, na.rm = TRUE),
-    pct_below_required = mean(income_to_need_ratio < 1, na.rm = TRUE),
-    n = n(),
-    .groups = "drop"
-  ) %>%
-  arrange(avg_ratio)
-```
-
-```{r}
 library(ggplot2)
+library(readr)
+library(tidyverse)
 
-ggplot(table_state, aes(x = reorder(state, avg_ratio), y = avg_ratio)) +
+final_single_mothers <- clean_pums |>
+  filter(HHT2 == 6) |>
+  left_join(mit, by = c("state", "n_children")) |>
+  mutate(
+    income_gap = HINCP - annual_required_income_after_taxes,
+    income_to_need_ratio = HINCP / annual_required_income_after_taxes
+  )
+```
+
+Because ACS PUMS is survey data, I use **household weights** (`WGTP`) in descriptive summaries when estimating average household conditions.
+
+I group households into one, two, and three-or-more children because MIT cost estimates rise with family size and because the number of observations becomes smaller at higher child counts.
+
+```{r}
+# NOC == 1 → 1 child
+# NOC == 2 → 2 children
+# NOC >= 3 → 3+ children
+```
+
+The analysis is **descriptive**. The regression estimates associations between cost-of-living components and the income-to-need ratio; it does **not identify causal effects**.
+
+For OLS model:
+
+**childcare_annual** = estimated annual childcare cost from MIT
+
+**housing_annual** = estimated annual housing cost from MIT
+
+**n_children** = number of children category, coded 1, 2, or 3
+
+These variables capture major components of the cost burden facing single-mother households.
+
+# 3.) Descriptive Statistics
+
+```{r}
+library(dplyr)
+library(knitr)
+
+w_mean <- function(x, w) {
+  weighted.mean(x, w, na.rm = TRUE)
+}
+
+final |>
+  summarise(
+    Households = n(),
+    `Weighted Population` = round(sum(WGTP, na.rm = TRUE), 0),
+    `Mean Household Income` = round(w_mean(HINCP, WGTP), 0),
+    `Mean Required Income` = round(w_mean(annual_required_income_after_taxes, WGTP), 0),
+    `Mean Income Gap` = round(w_mean(income_gap, WGTP), 0),
+    `Mean Income-to-Need Ratio` = round(w_mean(income_to_need_ratio, WGTP), 2),
+    `Percent Below Required Income` = round(w_mean(income_to_need_ratio < 1, WGTP) * 100, 1),
+    `Mean Rent Burden` = round(w_mean(GRPIP, WGTP), 1)
+  ) |>
+  kable(
+    caption = "Weighted Summary Statistics for Single-Mother Households Across Ten States"
+  )
+```
+
+The resulting analytic sample contains **108,313 single-mother household records** across ten states. Using ACS household weights, these records represent approximately **3,107,398 single-mother households**. The table below summarizes weighted household income, required income, income gap, income-to-need ratio, percent below the required-income benchmark, and rent burden for the full analytic sample. On average, single-mother households earn **\$52,733**, while the estimated required income is **\$90,747**. This produces an average income gap of **-\$38,014** and an average income-to-need ratio of **0.61**, meaning the average household earns only about **61 percent** of what it is estimated to need. About **83.2 percent** of households fall below the required-income benchmark.
+
+These descriptive statistics provide the baseline pattern for the rest of the paper: single-mother households in the sample face substantial financial strain before accounting for differences by family size or state.
+
+# 4.) Family Size and Financial Vulnerability
+
+Because the cost of meeting basic needs rises with family size, I next break the sample down by number of children. This table compares single-mother households with one child, two children, and three or more children.
+
+```{r}
+
+table_children <- final |>
+  group_by(n_children) |>
+  summarise(
+    Households = n(),
+    `Weighted Population` = round(sum(WGTP, na.rm = TRUE), 0),
+    `Mean Household Income` = round(w_mean(HINCP, WGTP), 0),
+    `Mean Required Income` = round(w_mean(annual_required_income_after_taxes, WGTP), 0),
+    `Mean Income Gap` = round(w_mean(income_gap, WGTP), 0),
+    `Mean Income-to-Need Ratio` = round(w_mean(income_to_need_ratio, WGTP), 2),
+    `Percent Below Required Income` = round(w_mean(income_to_need_ratio < 1, WGTP) * 100, 1),
+    .groups = "drop"
+  )
+
+table_children |>
+  kable(caption = "Weighted Financial Stability by Number of Children")
+```
+
+The weighted children breakdown shows that financial stability declines as the number of children increases. Single-mother households with one child have an average income-to-need ratio of 0.75, meaning they earn about 75 percent of the estimated income required to meet basic needs. The ratio falls to 0.53 for households with two children and 0.33 for households with three or more children. The share of households below the required-income benchmark also rises sharply, from 75.9 percent among households with one child to 96.1 percent among households with three or more children. This suggests that income does not rise enough to offset the higher costs associated with larger family size.
+
+# 5. State Variation in Financial Stability
+
+```{r}
+table_state <- final |>
+  group_by(state) |>
+  summarise(
+    Households = n(),
+    `Weighted Population` = round(sum(WGTP, na.rm = TRUE), 0),
+    `Mean Household Income` = round(w_mean(HINCP, WGTP), 0),
+    `Mean Required Income` = round(w_mean(annual_required_income_after_taxes, WGTP), 0),
+    `Mean Income Gap` = round(w_mean(income_gap, WGTP), 0),
+    `Mean Income-to-Need Ratio` = round(w_mean(income_to_need_ratio, WGTP), 2),
+    `Percent Below Required Income` = round(w_mean(income_to_need_ratio < 1, WGTP) * 100, 1),
+    .groups = "drop"
+  ) |>
+  arrange(`Mean Income-to-Need Ratio`)
+
+table_state |>
+  kable(caption = "Weighted Financial Stability by State")
+```
+
+State table shows Mississippi with the lowest average income-to-need ratio and Georgia with the highest among the ten states.
+
+The weighted state-level results show that financial strain is not limited to one region or one high-cost state. In every state in the sample, the average single-mother household has an income-to-need ratio below 1, meaning average income falls short of the estimated required income. Mississippi has the lowest average ratio at 0.51, followed by Ohio at 0.52 and Massachusetts at 0.56. Georgia has the highest average ratio at 0.65, but even there, the average single-mother household earns only about 65 percent of what is estimated to be necessary for basic expenses. This suggests that state variation matters, but single-mother households face financial shortfalls across the full sample.
+
+## 
+
+Income-to-Need Ratio by State 
+
+### Bar Graph
+
+```{r}
+ggplot(table_state, aes(x = reorder(state, `Mean Income-to-Need Ratio`), 
+                        y = `Mean Income-to-Need Ratio`)) +
   geom_col() +
   geom_hline(yintercept = 1, linetype = "dashed") +
-  geom_text(aes(label = round(avg_ratio, 2)), hjust = -0.1, size = 3) +
+  geom_text(aes(label = `Mean Income-to-Need Ratio`), hjust = -0.1, size = 3) +
   coord_flip() +
   labs(
     title = "Income-to-Need Ratio by State",
     x = "State",
     y = "Income-to-Need Ratio"
   ) +
-  ylim(0, 1.85)
+  expand_limits(y = max(table_state$`Mean Income-to-Need Ratio`, na.rm = TRUE) + 0.1)
 ```
 
-Figure 1 shows the average income-to-need ratio across the 10-state sample. This ratio compares household income to the estimated income required to meet basic living costs. A value of 1 means a household earns exactly what it needs, while values above 1 indicate income above the basic-needs threshold. The figure suggests meaningful cross-state variation. Mississippi has the lowest average ratio in the sample, while Georgia and Massachusetts have the highest. However, even in states with higher average ratios, a substantial share of households still fall below the required-income threshold.
+Figure 1 shows meaningful variation in financial stability across states, but it also reveals a common pattern: single-mother households fall below the basic-needs benchmark in every state. The dashed vertical line marks an income-to-need ratio of 1, where household income equals estimated required income. No state reaches this threshold. Georgia has the highest average ratio at 0.65, while Mississippi has the lowest at 0.51. This suggests that state context matters, but the broader pattern is consistent across the ten-state sample: average single-mother household income is not enough to meet estimated basic living costs.
 
-## Descriptive/exploratory regression
+### **Income to Need Ratio = how much income a household has compared to how much it needs to get by.**
 
-```{r}
-model1 <- lm(income_to_need_ratio ~ childcare_annual + housing_annual + n_children, data = final)
+The income-to-need ratio measures how much income a household has relative to how much it needs to meet basic expenses. I estimate an exploratory OLS regression to examine whether childcare costs, housing costs, and number of children are associated with financial stability among single-mother households.
+
+Because this is a descriptive analysis using cross-sectional data, the regression should not be interpreted causally. The coefficients describe associations, not causal effects.
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE, include=FALSE}
+# Exploratory weighted OLS regression
+model1 <- lm(
+  income_to_need_ratio ~ childcare_annual + housing_annual + n_children,
+  data = final,
+  weights = WGTP
+)
+
 summary(model1)
 ```
 
-An exploratory regression shows that the number of children is strongly negatively associated with the income-to-need ratio. Housing costs are also negatively associated with the ratio, while childcare costs show a small positive coefficient, likely because high-cost states also tend to have higher incomes. Although all coefficients are statistically significant, the model explains only a small share of the overall variation (R² ≈ 0.03), so these results should be interpreted as preliminary descriptive patterns rather than strong explanatory findings.
+```{r}
+
+library(broom)
+
+reg_table <- tidy(model1) |>
+  mutate(
+    estimate = round(estimate, 6),
+    std.error = round(std.error, 6),
+    statistic = round(statistic, 2),
+    p.value = ifelse(p.value < 0.001, "<0.001", round(p.value, 3))
+  ) |>
+  select(
+    Variable = term,
+    Estimate = estimate,
+    `Std. Error` = std.error,
+    `t value` = statistic,
+    `p-value` = p.value
+  )
+
+reg_table |>
+  kable(caption = "Weighted Exploratory OLS Regression Predicting Income-to-Need Ratio")
+
+glance(model1) |>
+  select(r.squared, adj.r.squared, nobs) |>
+  mutate(
+    `R-squared` = round(r.squared, 3),
+    `Adjusted R-squared` = round(adj.r.squared, 3),
+    Observations = nobs
+  ) |>
+  select(`R-squared`, `Adjusted R-squared`, Observations) |>
+  kable(caption = "Model Fit")
+```
+
+The regression results show that the number of children is strongly negatively associated with the income-to-need ratio. Moving up one child category is associated with a 0.171 decrease in the income-to-need ratio, holding childcare and housing costs constant. Childcare costs are also negatively associated with financial stability: a \$1,000 increase in annual childcare costs is associated with about a 0.005 decrease in the income-to-need ratio. Housing costs have a small positive coefficient, which should be interpreted cautiously because higher housing-cost states may also have higher wages or other state-level advantages not captured in this simple model. The model explains about 5.4 percent of the variation in income-to-need ratios, so the results should be read as descriptive patterns rather than strong explanatory findings.
+
+# 6. Exploratory Regression
+
+To make the exploratory regression more complete, I estimate additional weighted OLS models. The baseline model includes childcare costs, housing costs, and number of children. The second model adds state fixed effects, the third adds demographic and work-related controls, and the fourth includes both state fixed effects and controls. These models are descriptive and should not be interpreted causally.
+
+```{r}
+# Model 2: Add state fixed effects
+model2 <- lm(
+  income_to_need_ratio ~ childcare_annual + housing_annual + n_children + factor(state),
+  data = final,
+  weights = WGTP
+)
+
+# Model 3: Add demographic/work controls
+model3 <- lm(
+  income_to_need_ratio ~ childcare_annual + housing_annual + n_children +
+    AGEP + SCHL + ESR + WKHP + WKWN,
+  data = final,
+  weights = WGTP
+)
+
+# Model 4: Add state fixed effects + demographic/work controls
+model4 <- lm(
+  income_to_need_ratio ~ childcare_annual + housing_annual + n_children +
+    AGEP + SCHL + ESR + WKHP + WKWN + factor(state),
+  data = final,
+  weights = WGTP
+)
+```
+
+```{r, echo=FALSE, message=FALSE, warning=FALSE, include=FALSE}
+
+summary(model2)
+summary(model3)
+summary(model4)
+```
+
+```{r}
+library(modelsummary)
+
+modelsummary(
+  list(
+    "State FE" = model2,
+    "Controls" = model3,
+    "State FE + Controls" = model4
+  ),
+  stars = TRUE,
+  gof_map = c("nobs", "r.squared", "adj.r.squared"),
+  title = "Additional Weighted Exploratory OLS Models Predicting Income-to-Need Ratio"
+)
+```
+
+## Model 2: State Fixed Effects
+
+Model 2 adds state fixed effects to account for average differences across states. In this model, the number of children remains strongly negatively associated with financial stability. Moving up one child category is associated with a **0.214 decrease** in the income-to-need ratio. This means that even after accounting for broad state-level differences, single-mother households with more children tend to have lower income relative to estimated basic-needs costs. Several state coefficients are also negative, suggesting that some states have lower average income-to-need ratios than the omitted reference state. However, the childcare and housing coefficients should be interpreted cautiously because these cost variables are closely tied to state and family-size differences.
+
+## Model 3: Household and Work Controls
+
+Model 3 adds demographic and work-related controls, including age, education, employment status, usual hours worked, and weeks worked. After adding these controls, the coefficient on number of children becomes smaller but remains strongly negative. Moving up one child category is associated with a **0.092 decrease** in the income-to-need ratio. This suggests that part of the family-size relationship is connected to employment and demographic differences, but more children are still associated with lower financial stability even after accounting for these factors. The control variables move in the expected direction: age, education, work hours, and weeks worked are all positively associated with the income-to-need ratio. The R² increases to **0.216**, meaning this model explains much more variation than the state fixed-effects model alone.
+
+## Model 4: State Fixed Effects + Controls
+
+Model 4 is the most complete specification because it includes both state fixed effects and household/work controls. In this model, number of children remains negatively associated with financial stability: moving up one child category is associated with a **0.138 decrease** in the income-to-need ratio. This is important because the negative relationship remains even after accounting for both state-level differences and household-level characteristics. The model explains about **21.8%** of the variation in income-to-need ratios, which is higher than the earlier models. Still, the model is descriptive, not causal, so the results should be interpreted as patterns of association rather than proof that additional children directly cause lower financial stability.
+
+## Overall Takeaway
+
+Across all additional models, the main pattern remains the same: **single-mother households with more children have lower income-to-need ratios**. The size of the coefficient changes depending on whether state fixed effects and household controls are included, but the relationship is consistently negative. This supports the descriptive evidence from the children table, where income-to-need ratios fall sharply as the number of children increases.
+
+# 7. Limitations
+
+This project has several limitations. First, the analysis is descriptive and should not be interpreted causally. Single-mother households are not randomly assigned to states, housing costs, childcare costs, or family size, so the results show patterns of association rather than causal effects. The regression models help describe relationships between costs, family size, and financial stability, but they do not prove that any one factor directly causes a lower income-to-need ratio.
+
+Second, the analysis uses cross-sectional data, meaning it captures household conditions at one point in time rather than changes over time. Because of this, the paper cannot show whether single-mother households become more or less financially stable as costs rise, children age, or employment conditions change. A longitudinal analysis would be needed to study changes in household financial stability over time.
+
+Third, the measurement of single-mother households relies on the ACS PUMS household type variable, `HHT2 == 6`. This is useful for identifying female householders with no spouse or partner present and children in the household, but it does not capture every detail of family structure, caregiving arrangements, child support, informal support, or whether another adult contributes resources to the household.
+
+Fourth, the MIT Living Wage Calculator provides cost estimates at the state and family-size level. This makes it useful for comparing households across states, but it may hide important within-state differences. For example, the cost of living in New York City is very different from the cost of living in other parts of New York, and the same issue applies to California, Texas, Florida, and other large states. Because of this, the income-to-need ratio may not capture local cost variation as precisely as a city- or county-level measure would.
+
+Finally, the regression models explain only part of the variation in financial stability. Even the most complete model explains about 21.8 percent of the variation in income-to-need ratios. This suggests that other factors, such as occupation, public benefits, child support, family assistance, local labor markets, health costs, debt, and access to affordable childcare, also shape financial stability. These limitations mean the results should be understood as descriptive evidence of broad patterns rather than a complete explanation of single-mother household financial conditions.
+
+# 8. Conclusion
+
+This paper examines how cost of living relates to financial stability among single-mother households with children across ten states. Using ACS PUMS data and MIT Living Wage Calculator estimates, I measure financial stability with the income-to-need ratio, which compares household income to the estimated income required to meet basic expenses. This approach shows that income alone does not fully capture financial stability; what matters is whether that income is enough relative to the costs a household faces.
+
+Three main findings stand out. First, single-mother households in the ten-state sample face substantial financial strain overall. The weighted average household income is \$52,733, while the estimated required income is \$90,747. This produces an average income-to-need ratio of 0.61, meaning the average household earns only about 61 percent of what it is estimated to need. More than four out of five single-mother households fall below the required-income benchmark.
+
+Second, financial vulnerability increases sharply with the number of children. Single-mother households with one child have an average income-to-need ratio of 0.75, while households with two children have a ratio of 0.53 and households with three or more children have a ratio of 0.33. This suggests that income does not rise enough to offset the higher costs associated with larger family size.
+
+Third, financial stability varies across states, but no state in the sample reaches the basic-needs benchmark on average. Mississippi has the lowest average income-to-need ratio at 0.51, while Georgia has the highest at 0.65. Even in the highest-ranked state, the average single-mother household earns only about 65 percent of the estimated required income. The exploratory regression models support the same general pattern: more children are consistently associated with lower income-to-need ratios, even after adding state fixed effects and household/work controls.
+
+Overall, the results show that single-mother households face financial instability across different state contexts and family sizes. The strongest pattern is that financial strain becomes more severe as the number of children increases. While this analysis is descriptive, it highlights the importance of measuring economic well-being relative to basic living costs rather than income alone. For single-mother households, financial stability depends not only on how much money comes in, but also on how far that income can go.
