@@ -13,16 +13,13 @@ Github Repo Link: <https://github.com/Yahir2026/gov51_final_project.git>
 
 Single-parent households are a major part of American family life. In 2023, there were 9.8 million one-parent households in the United States, including 7.3 million mother-only households (U.S. Census Bureau, 2023).
 
-Single mothers raising children face financial pressure from housing, childcare, food, medical expenses, and transportation. But income alone does not show whether a household is financially stable, because the cost of meeting basic needs varies across states and family size. This is a question that I am interested in because of the few discussions I have had over the struggles of raising children when you are young versus when you are older.
+Single mothers raising children face financial pressure from housing, childcare, food, medical expenses, and transportation. But income alone does not show whether a household is financially stable, because the cost of meeting basic needs varies across states and family size. This question matters because single-mother households may face financial pressure that is not fully captured by income alone.
 
 A household earning \$60,000 may be relatively stable in one state but financially strained in another. This makes financial stability a measurement problem: the key question is not only how much a household earns, but whether that income is enough to meet local basic-needs costs.
 
 This paper asks: **How does the cost of living relate to financial stability among single-mother households with children?** To answer this question, I use American Community Survey Public Use Microdata Sample data and the MIT Living Wage Calculator for ten states. I define financial stability using the income-to-need ratio, which compares household income to the estimated income required to meet basic expenses.
 
-Three descriptive findings emerge. First, single-mother households with more children have lower income-to-need ratios, with households with three or more children appearing especially vulnerable. Second, financial stability varies meaningfully across states, showing that location matters for whether income is enough to meet basic needs. Third, housing costs and number of children are negatively associated with financial stability in an exploratory regression, while childcare costs require more careful interpretation because high-cost states may also have higher incomes.
-
-# 
-2.) Data and Measurement
+Three descriptive findings emerge. First, single-mother households with more children have lower income-to-need ratios, with households with three or more children appearing especially vulnerable. Second, financial stability varies meaningfully across states, but average single-mother households fall below the basic-needs benchmark in every state in the sample. Third, the exploratory regression models show that the number of children is consistently negatively associated with financial stability, while childcare and housing cost coefficients require more cautious interpretation.
 
 ## 2.1 Loading and Cleaning the Data
 
@@ -147,8 +144,6 @@ write.csv(
 
 
 ```
-
-![]()
 
 ```{r, echo=FALSE, message=FALSE, warning=FALSE}
 # 4. Quick checks
@@ -460,13 +455,13 @@ Across all additional models, the main pattern remains the same: **single-mother
 
 This project has several limitations. First, the analysis is descriptive and should not be interpreted causally. Single-mother households are not randomly assigned to states, housing costs, childcare costs, or family size, so the results show patterns of association rather than causal effects. The regression models help describe relationships between costs, family size, and financial stability, but they do not prove that any one factor directly causes a lower income-to-need ratio.
 
-Second, the analysis uses cross-sectional data, meaning it captures household conditions at one point in time rather than changes over time. Because of this, the paper cannot show whether single-mother households become more or less financially stable as costs rise, children age, or employment conditions change. A longitudinal analysis would be needed to study changes in household financial stability over time.
+Second, the analysis uses cross-sectional data, meaning it captures household conditions at one point in time rather than changes over time. Because of this, the paper cannot show whether single-mother households become more or less financially stable as costs rise, children age, or employment conditions change. A longitudinal analysis would be needed to study changes in household financial stability over time. Given more time, I would definitely consider conducting this descriptive analysis using the five-year data set instead of the one-year,
 
 Third, the measurement of single-mother households relies on the ACS PUMS household type variable, `HHT2 == 6`. This is useful for identifying female householders with no spouse or partner present and children in the household, but it does not capture every detail of family structure, caregiving arrangements, child support, informal support, or whether another adult contributes resources to the household.
 
 Fourth, the MIT Living Wage Calculator provides cost estimates at the state and family-size level. This makes it useful for comparing households across states, but it may hide important within-state differences. For example, the cost of living in New York City is very different from the cost of living in other parts of New York, and the same issue applies to California, Texas, Florida, and other large states. Because of this, the income-to-need ratio may not capture local cost variation as precisely as a city- or county-level measure would.
 
-Finally, the regression models explain only part of the variation in financial stability. Even the most complete model explains about 21.8 percent of the variation in income-to-need ratios. This suggests that other factors, such as occupation, public benefits, child support, family assistance, local labor markets, health costs, debt, and access to affordable childcare, also shape financial stability. These limitations mean the results should be understood as descriptive evidence of broad patterns rather than a complete explanation of single-mother household financial conditions.
+Finally, the regression models explain only part of the variation in financial stability. Even the most complete model explains about 21.8 percent of the variation in income-to-need ratios. This suggests that other factors, such as occupation, public benefits, child support, family assistance, local labor markets, health costs, debt, and access to affordable childcare, also shape financial stability. These limitations mean the results should be understood as descriptive evidence of broad patterns rather than a complete explanation of single-mother household financial conditions. Even with more explanation, that can over fit the model and lead to an inconclusive result.
 
 # 8. Conclusion
 
@@ -479,3 +474,7 @@ Second, financial vulnerability increases sharply with the number of children. S
 Third, financial stability varies across states, but no state in the sample reaches the basic-needs benchmark on average. Mississippi has the lowest average income-to-need ratio at 0.51, while Georgia has the highest at 0.65. Even in the highest-ranked state, the average single-mother household earns only about 65 percent of the estimated required income. The exploratory regression models support the same general pattern: more children are consistently associated with lower income-to-need ratios, even after adding state fixed effects and household/work controls.
 
 Overall, the results show that single-mother households face financial instability across different state contexts and family sizes. The strongest pattern is that financial strain becomes more severe as the number of children increases. While this analysis is descriptive, it highlights the importance of measuring economic well-being relative to basic living costs rather than income alone. For single-mother households, financial stability depends not only on how much money comes in, but also on how far that income can go.
+
+## References
+
+This project uses data from the U.S. Census Bureau’s American Community Survey Public Use Microdata Sample (ACS PUMS), cost estimates from Amy K. Glasmeier’s MIT Living Wage Calculator, and background statistics on single-parent households from the U.S. Census Bureau.
